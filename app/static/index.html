@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>영상 속 물건 찾기</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/scenes.js"></script>
+</head>
+<body>
+  <aside>
+    <h1>영상 속 물건 찾기</h1>
+    <label class="upload" id="upload">
+      <input type="file" id="file" accept=".mp4,.mov,.m4v,.mkv,.webm,.avi">
+      <span>동영상 추가</span>
+    </label>
+    <div id="job" class="job" role="status" hidden>
+      <p id="job-text"></p>
+      <progress id="job-progress" max="1"></progress>
+    </div>
+    <p id="error" class="error" role="alert" hidden></p>
+    <ul id="videos" aria-label="영상 목록"></ul>
+  </aside>
+  <main>
+    <header id="video-header" hidden>
+      <div>
+        <h2 id="video-name"></h2>
+        <p id="video-info"></p>
+      </div>
+      <button type="button" id="delete">영상 삭제</button>
+    </header>
+    <p id="empty" class="empty"></p>
+    <ol id="scenes" aria-label="장면 목록"></ol>
+  </main>
+</body>
+</html>
