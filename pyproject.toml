@@ -1,0 +1,26 @@
+[project]
+name = "video-item-finder"
+version = "0.1.0"
+description = "영상 속 물건을 찾아 쇼핑몰 검색으로 연결하는 로컬 웹 앱"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.168.3",
+    "numpy>=2.4.6",
+    "opencv-python-headless>=5.1.0.95",
+    "python-multipart>=0.0.37",
+    "pyyaml>=6.0.5",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]

@@ -1,0 +1,13 @@
+server:
+  port: 8000          # 주소는 127.0.0.1로 고정되어 있다
+
+storage:
+  data_dir: data      # 영상, 이미지, DB를 두는 폴더 (이 파일 기준 상대 경로)
+
+scenes:
+  sample_fps: 5               # 1초에 비교할 프레임 수
+  change_threshold: 0.08      # 현재 구간과 이만큼 다르면 바뀐 장면 (0~1, 낮출수록 장면이 많아짐)
+  stable_threshold: 0.03      # 직전 프레임과의 차이가 이보다 작으면 전환이 끝난 것으로 본다
+  max_transition_seconds: 2   # 화면이 계속 움직여도 이 시간이 지나면 새 구간으로 나눈다
+  blank_std: 4                # 밝기 편차가 이보다 작은 단색 화면은 저장하지 않는다
+  jpeg_quality: 92
