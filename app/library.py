@@ -1,0 +1,112 @@
+"""영상 파일, 장면 이미지, DB를 함께 다뤄 서로 어긋나지 않게 한다."""
+
+import re
+import shutil
+import time
+from pathlib import Path
+from typing import BinaryIO
+
+import cv2
+
+from app.config import Config
+from app.jobs import JobError, ReportProgress
+from app.storage.db import Database
+from app.video.scenes import select_scenes
+from app.video.source import FileSource, VideoReadError
+
+VIDEO_SUFFIXES = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
+_STALE_SECONDS = 24 * 60 * 60
+
+
+class Library:
+    """data/incoming에서 처리하고, 성공한 영상만 data/videos로 옮긴다."""
+
+    def __init__(self, config: Config) -> None:
+        self._settings = config.scenes
+        self._root = config.data_dir
+        self._incoming = self._root / "incoming"
+        self._videos = self._root / "videos"
+        self._incoming.mkdir(parents=True, exist_ok=True)
+        self._videos.mkdir(parents=True, exist_ok=True)
+        self.db = Database(self._root / "library.db")
+        self._remove_stale_uploads()
+
+    def _remove_stale_uploads(self) -> None:
+        """비정상 종료로 남은 임시 파일을 지운다."""
+        limit = time.time() - _STALE_SECONDS
+        for folder in self._incoming.iterdir():
+            if re.fullmatch(r"[0-9a-f]{32}", folder.name) and folder.stat().st_mtime < limit:
+                shutil.rmtree(folder, ignore_errors=True)
+
+    def receive(self, video_id: str, file_name: str, stream: BinaryIO) -> Path:
+        """업로드한 파일을 임시 폴더에 저장한다."""
+        folder = self._incoming / video_id
+        folder.mkdir()
+        path = folder / f"source{Path(file_name).suffix.lower()}"
+        try:
+            with path.open("wb") as output:
+                shutil.copyfileobj(stream, output, 1024 * 1024)
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return path
+
+    def process(self, video_id: str, file_name: str, path: Path, report: ReportProgress) -> None:
+        """장면을 골라 저장한다. 실패하면 임시 파일을 모두 지운다."""
+        folder = path.parent
+        try:
+            report(0)
+            duration, times = self._extract_scenes(path, folder / "scenes", report)
+            final = self._videos / video_id
+            folder.rename(final)
+            scenes = [
+                (scene_time, f"videos/{video_id}/scenes/{name}") for scene_time, name in times
+            ]
+            try:
+                self.db.add_video(video_id, file_name, duration, scenes)
+            except BaseException:
+                shutil.rmtree(final, ignore_errors=True)
+                raise
+        except VideoReadError as error:
+            raise JobError(str(error)) from error
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def _extract_scenes(
+        self, path: Path, output: Path, report: ReportProgress
+    ) -> tuple[float, list[tuple[float, str]]]:
+        output.mkdir()
+        saved: list[tuple[float, str]] = []
+        with FileSource(path) as source:
+
+            def frames():
+                for frame in source.frames(self._settings.sample_fps):
+                    report(frame.time / source.duration if source.duration else 0)
+                    yield frame
+
+            quality = [cv2.IMWRITE_JPEG_QUALITY, self._settings.jpeg_quality]
+            for scene in select_scenes(frames(), self._settings):
+                ok, encoded = cv2.imencode(".jpg", scene.image, quality)
+                if not ok:
+                    raise JobError("장면 이미지를 저장하지 못했습니다.")
+                name = f"{len(saved) + 1:05d}.jpg"
+                (output / name).write_bytes(encoded.tobytes())
+                saved.append((scene.time, name))
+            return source.duration or 0.0, saved
+
+    def scene_image(self, scene_id: int) -> Path | None:
+        relative = self.db.scene_image_path(scene_id)
+        if relative is None:
+            return None
+        path = self._root / relative
+        return path if path.is_file() else None
+
+    def delete(self, video_id: str) -> bool:
+        if not self.db.video_exists(video_id):
+            return False
+        # 파일 삭제가 실패하면 목록에 남겨 다시 지울 수 있게 한다.
+        folder = self._videos / video_id
+        if folder.exists():
+            shutil.rmtree(folder)
+        self.db.delete_video(video_id)
+        return True
