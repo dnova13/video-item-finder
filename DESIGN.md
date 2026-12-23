@@ -43,12 +43,13 @@ video-item-finder/
     main.py               API와 정적 파일 제공
     config.py             config.yaml 읽기
     jobs.py               작업 스레드와 진행률
-    library.py            영상 파일, 장면 이미지, DB를 함께 관리
+    library.py            영상 파일, 장면과 물건 이미지, DB를 함께 관리
+    picker.py             물건 선택과 저장 전 결과 보관
     video/source.py       파일, 웹캠 입력
     video/scenes.py       바뀐 장면 고르기
     models/manager.py     모델 불러오기와 교대
-    models/segmenter.py   SAM 3
-    models/describer.py   Qwen3.5-9B
+    models/segmenter.py   잘라내기 인터페이스 (SAM 3는 3단계)
+    models/describer.py   설명 인터페이스와 응답 검사 (Qwen3.5-9B는 3단계)
     models/fake.py        테스트용 가짜 모델
     search/links.py       쇼핑몰 검색 링크
     storage/db.py         SQLite
@@ -76,7 +77,7 @@ video-item-finder/
 2. SAM 3가 클릭한 물건을 잘라낸다.
 3. Qwen3.5-9B가 설명 JSON을 만든다.
 4. 사용자가 검색어를 확인하고 수정한다.
-5. 물건을 장면 시간과 함께 저장한다.
+5. 물건을 장면 시간과 함께 저장한다. 저장하기 전 결과는 `data/picks`에 1시간 동안 보관한다.
 6. 사용자가 쇼핑몰 버튼을 누르면 브라우저가 검색 페이지를 연다. 서버는 쇼핑몰에 접속하지 않는다.
 
 예외는 다음과 같이 처리한다.
@@ -85,6 +86,10 @@ video-item-finder/
 |---|---|
 | JSON 형식 오류 | 한 번 다시 요청하고, 또 실패하면 사용자가 검색어를 직접 입력 |
 | 사람을 선택함 | 설명을 만들지 않고 다시 선택하도록 안내 |
+
+모델 응답은 코드 블록 표시(```json)만 벗긴 뒤 전체가 JSON 객체여야 한다. 사람을 선택하면 모델은 설명 대신 `{"is_person": true}`로 답한다.
+
+클릭 위치와 잘라낸 영역은 장면 이미지 크기에 대한 비율(0~1)로 주고받는다.
 
 ## 5. 물건 설명 형식
 
@@ -104,7 +109,8 @@ video-item-finder/
 ## 6. AI 모델
 
 - 잘라내기와 설명 생성을 각각 인터페이스로 분리해 모델을 교체할 수 있게 한다.
-- 가짜 모델은 같은 인터페이스를 구현하며, GPU 없이 전체 흐름을 실행하는 데 사용한다.
+- 가짜 모델은 같은 인터페이스를 구현하며, GPU 없이 전체 흐름을 실행하는 데 사용한다. 클릭한 점과 색이 비슷하게 이어진 영역을 고르고, 색만 보고 설명을 만든다.
+- 모델은 메모리를 많이 쓰므로 한 번에 한 요청만 처리한다.
 - 모델은 처음 필요할 때 불러온다. 메모리가 부족하면 SAM 3와 Qwen을 번갈아 올린다.
 - Qwen의 4비트 실행 여부는 설정으로 고른다.
 
@@ -130,11 +136,14 @@ video-item-finder/
 | `GET /api/videos/{id}/scenes` | 장면 목록 | 1 |
 | `GET /api/scenes/{id}/image` | 장면 이미지 | 1 |
 | `DELETE /api/videos/{id}` | 영상과 연결된 데이터 삭제 | 1 |
+| `GET /api/info` | 모델 종류, 쇼핑몰 목록 | 2 |
 | `POST /api/scenes/{id}/pick` | 클릭한 물건을 잘라내고 설명 생성 | 2 |
+| `GET /api/picks/{id}/image` | 저장 전 잘라낸 이미지 | 2 |
 | `POST /api/items` | 물건 저장 | 2 |
 | `GET /api/items` | 시간대별 물건 목록 | 2 |
 | `PATCH /api/items/{id}` | 검색어 수정 | 2 |
 | `DELETE /api/items/{id}` | 물건 삭제 | 2 |
+| `GET /api/items/{id}/image` | 물건 이미지 | 2 |
 
 웹캠용 API는 4단계에서 정한다.
 
@@ -144,7 +153,7 @@ video-item-finder/
 
 - 서버 포트, 데이터 폴더
 - 장면 변화 기준값
-- 모델 이름, 가짜 모델 사용 여부, 4비트 실행 여부
+- 모델 종류(현재 `fake`만 지원), 3단계부터 모델 이름과 4비트 실행 여부
 - 네이버쇼핑, 쿠팡, 구글 쇼핑의 검색 주소
 
 ## 10. 보안과 개인정보
@@ -170,5 +179,5 @@ video-item-finder/
 | SAM 3와 Qwen3.5-9B의 정확한 이름, 사용법, 라이선스, 접근 승인 여부 | 3단계 시작 전, 공식 모델 카드 |
 | 두 모델의 Mac(Apple Silicon) 지원과 4비트 실행 방식 | 3단계 시작 전 |
 | 두 모델을 동시에 올릴 때의 메모리 사용량 | 3단계 |
-| 쇼핑몰 검색 주소가 실제로 열리는지 | 2단계, 사용자 확인 |
+| 네이버쇼핑 검색 주소가 실제로 열리는지 (쿠팡, 구글 쇼핑은 확인함) | 사용자 확인 |
 | 안드로이드 앱의 서버 접속 방식과 기기 인증 | 앱 개발 시작 전 |
