@@ -1,6 +1,6 @@
 // 서버 JSON API 호출을 한곳에 모은다.
 
-async function request(url, options) {
+async function request(url, options = {}) {
   let response;
   try {
     response = await fetch(url, options);
@@ -9,14 +9,23 @@ async function request(url, options) {
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    const error = new Error(
-      typeof body?.detail === "string" ? body.detail : `요청에 실패했습니다. (${response.status})`,
-    );
+    const detail = body?.detail;
+    const message = typeof detail === "string"
+      ? detail
+      : Array.isArray(detail) ? "입력값을 확인해 주세요." : `요청에 실패했습니다. (${response.status})`;
+    const error = new Error(message);
     error.status = response.status;
     throw error;
   }
   return response.status === 204 ? null : response.json();
 }
+
+const sendJson = (url, method, body) =>
+  request(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 export function uploadVideo(file) {
   const body = new FormData();
@@ -24,7 +33,14 @@ export function uploadVideo(file) {
   return request("/api/videos", { method: "POST", body });
 }
 
+export const getInfo = () => request("/api/info");
 export const getJob = (id) => request(`/api/jobs/${id}`);
 export const listVideos = () => request("/api/videos");
 export const listScenes = (videoId) => request(`/api/videos/${videoId}/scenes`);
 export const deleteVideo = (videoId) => request(`/api/videos/${videoId}`, { method: "DELETE" });
+
+export const pickItem = (sceneId, x, y) => sendJson(`/api/scenes/${sceneId}/pick`, "POST", { x, y });
+export const createItem = (pickId, query) => sendJson("/api/items", "POST", { pick_id: pickId, query });
+export const listItems = (videoId) => request(`/api/items?video_id=${encodeURIComponent(videoId)}`);
+export const updateItem = (id, query) => sendJson(`/api/items/${id}`, "PATCH", { query });
+export const deleteItem = (id) => request(`/api/items/${id}`, { method: "DELETE" });

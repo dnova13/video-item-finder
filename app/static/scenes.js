@@ -1,20 +1,17 @@
-// 영상 업로드, 영상 목록, 장면 목록 화면.
-import { deleteVideo, getJob, listScenes, listVideos, uploadVideo } from "./api.js";
+// 시작 화면: 영상 업로드, 영상 목록, 장면 목록, 찾은 물건 목록.
+import {
+  deleteVideo, getInfo, getJob, listItems, listScenes, listVideos, uploadVideo,
+} from "./api.js";
+import { renderItems } from "./items.js";
+import { openPicker } from "./picker.js";
+import { setShops } from "./shops.js";
+import { $, element, formatTime } from "./util.js";
 
-const $ = (id) => document.getElementById(id);
 const JOB_KEY = "runningJob";
 const POLL_MS = 1000;
 
 let videos = [];
 let selectedId = null;
-
-function formatTime(seconds) {
-  const total = Math.floor(seconds);
-  const pad = (value) => String(value).padStart(2, "0");
-  const hours = Math.floor(total / 3600);
-  const rest = `${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
-  return hours ? `${hours}:${rest}` : rest;
-}
 
 function showError(message) {
   $("error").textContent = message ?? "";
@@ -34,21 +31,20 @@ function setBusy(busy) {
   if (!busy) $("job").hidden = true;
 }
 
+const summary = (video) =>
+  `${formatTime(video.duration)} · 장면 ${video.scene_count}개 · 물건 ${video.item_count}개`;
+
 function renderVideos() {
   $("videos").replaceChildren(
     ...videos.map((video) => {
-      const button = document.createElement("button");
-      button.type = "button";
+      const button = element(
+        "button",
+        { type: "button", onclick: () => run(() => selectVideo(video.id)) },
+        element("strong", { textContent: video.file_name }),
+        element("span", { textContent: summary(video) }),
+      );
       if (video.id === selectedId) button.setAttribute("aria-current", "true");
-      const name = document.createElement("strong");
-      name.textContent = video.file_name;
-      const info = document.createElement("span");
-      info.textContent = `${formatTime(video.duration)} · 장면 ${video.scene_count}개`;
-      button.append(name, info);
-      button.addEventListener("click", () => run(() => selectVideo(video.id)));
-      const item = document.createElement("li");
-      item.append(button);
-      return item;
+      return element("li", {}, button);
     }),
   );
 }
@@ -57,17 +53,47 @@ function renderScenes(scenes) {
   $("scenes").replaceChildren(
     ...scenes.map((scene) => {
       const time = formatTime(scene.time);
-      const image = document.createElement("img");
-      image.src = scene.image_url;
-      image.alt = `${time} 장면`;
-      image.loading = "lazy";
-      const label = document.createElement("time");
-      label.textContent = time;
-      const item = document.createElement("li");
-      item.append(image, label);
-      return item;
+      return element(
+        "li",
+        {},
+        element(
+          "button",
+          { type: "button", onclick: () => openPicker(scene, onItemSaved), title: `${time} 장면에서 물건 찾기` },
+          element("img", { src: scene.image_url, alt: `${time} 장면`, loading: "lazy" }),
+          element("time", { textContent: time }),
+        ),
+      );
     }),
   );
+}
+
+async function loadItems() {
+  if (!selectedId) return;
+  const id = selectedId;
+  const items = await listItems(id);
+  if (selectedId !== id) return;
+  renderItems(items, {
+    onOpenScene: (item) =>
+      openPicker(
+        { id: item.scene_id, time: item.time, image_url: `/api/scenes/${item.scene_id}/image` },
+        onItemSaved,
+      ),
+    onChanged: () => run(refreshCounts),
+    onError: (error) => showError(error.message),
+  });
+}
+
+// 물건 수가 바뀌면 영상 목록의 숫자와 물건 목록을 함께 갱신한다.
+async function refreshCounts() {
+  videos = await listVideos();
+  renderVideos();
+  const video = videos.find((item) => item.id === selectedId);
+  if (video) $("video-info").textContent = summary(video);
+  await loadItems();
+}
+
+function onItemSaved() {
+  run(refreshCounts);
 }
 
 async function selectVideo(id) {
@@ -75,21 +101,28 @@ async function selectVideo(id) {
   renderVideos();
   const video = videos.find((item) => item.id === id);
   $("video-header").hidden = !video;
+  $("workspace").hidden = true;
   renderScenes([]);
+  renderItems([], {});
   if (!video) {
     $("empty").textContent = "동영상을 추가하면 바뀐 장면이 시간 순서로 나타납니다.";
     $("empty").hidden = false;
     return;
   }
   $("video-name").textContent = video.file_name;
-  $("video-info").textContent = `${formatTime(video.duration)} · 장면 ${video.scene_count}개`;
+  $("video-info").textContent = summary(video);
   $("empty").hidden = true;
   const scenes = await listScenes(id);
   // 기다리는 동안 다른 영상을 골랐으면 늦게 온 결과를 버린다.
   if (selectedId !== id) return;
+  if (scenes.length === 0) {
+    $("empty").textContent = "보여줄 장면이 없습니다. 단색 화면만 있는 영상일 수 있습니다.";
+    $("empty").hidden = false;
+    return;
+  }
   renderScenes(scenes);
-  $("empty").textContent = "보여줄 장면이 없습니다. 단색 화면만 있는 영상일 수 있습니다.";
-  $("empty").hidden = scenes.length > 0;
+  $("workspace").hidden = false;
+  await loadItems();
 }
 
 async function refresh(preferredId) {
@@ -148,14 +181,20 @@ $("file").addEventListener("change", (event) => {
 $("delete").addEventListener("click", () => {
   const video = videos.find((item) => item.id === selectedId);
   if (!video) return;
-  if (!confirm(`"${video.file_name}" 영상과 장면을 모두 삭제할까요? 되돌릴 수 없습니다.`)) return;
+  const message = `"${video.file_name}" 영상과 장면, 찾은 물건을 모두 삭제할까요? 되돌릴 수 없습니다.`;
+  if (!confirm(message)) return;
   run(async () => {
     await deleteVideo(video.id);
     await refresh();
   });
 });
 
-await run(() => refresh());
+await run(async () => {
+  const info = await getInfo();
+  setShops(info.shops);
+  $("fake-notice").hidden = info.model_backend !== "fake";
+  await refresh();
+});
 const runningJob = sessionStorage.getItem(JOB_KEY);
 if (runningJob) {
   await run(async () => {

@@ -9,7 +9,7 @@
   <script type="module" src="/scenes.js"></script>
 </head>
 <body>
-  <aside>
+  <aside class="sidebar">
     <h1>영상 속 물건 찾기</h1>
     <label class="upload" id="upload">
       <input type="file" id="file" accept=".mp4,.mov,.m4v,.mkv,.webm,.avi">
@@ -21,6 +21,9 @@
     </div>
     <p id="error" class="error" role="alert" hidden></p>
     <ul id="videos" aria-label="영상 목록"></ul>
+    <p id="fake-notice" class="notice" hidden>
+      가짜 모델로 실행 중입니다. 잘라낸 영역과 검색어는 실제 물건과 관계없습니다.
+    </p>
   </aside>
   <main>
     <header id="video-header" hidden>
@@ -28,10 +31,47 @@
         <h2 id="video-name"></h2>
         <p id="video-info"></p>
       </div>
-      <button type="button" id="delete">영상 삭제</button>
+      <button type="button" id="delete" class="danger">영상 삭제</button>
     </header>
     <p id="empty" class="empty"></p>
-    <ol id="scenes" aria-label="장면 목록"></ol>
+    <div class="workspace" id="workspace" hidden>
+      <section aria-labelledby="scenes-title">
+        <h3 id="scenes-title">장면 <small>물건을 찾을 장면을 고르세요</small></h3>
+        <ol id="scenes"></ol>
+      </section>
+      <section class="items" aria-labelledby="items-title">
+        <h3 id="items-title">찾은 물건</h3>
+        <p id="items-empty" class="empty">아직 저장한 물건이 없습니다.</p>
+        <ol id="items"></ol>
+      </section>
+    </div>
   </main>
+
+  <dialog id="picker" aria-labelledby="picker-title">
+    <div class="picker-head">
+      <h2 id="picker-title"></h2>
+      <button type="button" id="picker-close" class="plain">닫기</button>
+    </div>
+    <div class="picker-body">
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <img id="picker-image" alt="">
+          <div id="picker-box" class="box" hidden></div>
+          <div id="picker-dot" class="dot" hidden></div>
+        </div>
+      </div>
+      <div class="result">
+        <p id="picker-status" role="status"></p>
+        <form id="picker-form" hidden>
+          <img id="picker-crop" class="crop" alt="잘라낸 물건">
+          <dl id="picker-desc"></dl>
+          <label for="picker-query">검색어</label>
+          <input id="picker-query" maxlength="200" autocomplete="off" required>
+          <div class="shops" id="picker-shops"></div>
+          <button type="submit" class="primary">저장</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
