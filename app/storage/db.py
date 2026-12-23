@@ -1,4 +1,4 @@
-"""영상과 장면 정보를 SQLite에 저장한다."""
+"""영상, 장면, 찾은 물건 정보를 SQLite에 저장한다."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -20,6 +20,14 @@ CREATE TABLE IF NOT EXISTS scenes (
     image_path TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_scenes_video ON scenes(video_id, time);
+CREATE TABLE IF NOT EXISTS items (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    scene_id    INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+    description TEXT,  -- 설명 JSON, 사용자가 직접 입력했으면 NULL
+    query       TEXT NOT NULL,
+    image_path  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_items_scene ON items(scene_id);
 """
 
 
@@ -64,7 +72,9 @@ class Database:
         with self._connect() as connection:
             rows = connection.execute(
                 """
-                SELECT v.*, COUNT(s.id) AS scene_count
+                SELECT v.*, COUNT(s.id) AS scene_count,
+                    (SELECT COUNT(*) FROM items i JOIN scenes s2 ON s2.id = i.scene_id
+                     WHERE s2.video_id = v.id) AS item_count
                 FROM videos v LEFT JOIN scenes s ON s.video_id = v.id
                 GROUP BY v.id ORDER BY v.created_at DESC, v.rowid DESC
                 """
@@ -84,12 +94,57 @@ class Database:
             ).fetchall()
         return [dict(row) for row in rows]
 
-    def scene_image_path(self, scene_id: int) -> str | None:
+    def get_scene(self, scene_id: int) -> dict[str, Any] | None:
         with self._connect() as connection:
             row = connection.execute(
-                "SELECT image_path FROM scenes WHERE id = ?", (scene_id,)
+                "SELECT id, video_id, time, image_path FROM scenes WHERE id = ?", (scene_id,)
             ).fetchone()
-        return row["image_path"] if row else None
+        return dict(row) if row else None
+
+    def add_item(
+        self, scene_id: int, description: str | None, query: str, image_path: str
+    ) -> int:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "INSERT INTO items (scene_id, description, query, image_path) VALUES (?, ?, ?, ?)",
+                (scene_id, description, query, image_path),
+            )
+        return int(cursor.lastrowid)
+
+    _ITEM_SELECT = """
+        SELECT i.id, i.scene_id, i.description, i.query, i.image_path,
+               s.time, s.video_id, v.file_name
+        FROM items i
+        JOIN scenes s ON s.id = i.scene_id
+        JOIN videos v ON v.id = s.video_id
+    """
+
+    def list_items(self, video_id: str | None = None) -> list[dict[str, Any]]:
+        """영상별로, 영상 안에서는 시간 순서로 돌려준다."""
+        where, params = ("WHERE s.video_id = ?", (video_id,)) if video_id else ("", ())
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"{self._ITEM_SELECT} {where} "
+                "ORDER BY v.created_at DESC, v.rowid DESC, s.time, i.id",
+                params,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_item(self, item_id: int) -> dict[str, Any] | None:
+        with self._connect() as connection:
+            row = connection.execute(f"{self._ITEM_SELECT} WHERE i.id = ?", (item_id,)).fetchone()
+        return dict(row) if row else None
+
+    def update_item_query(self, item_id: int, query: str) -> bool:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE items SET query = ? WHERE id = ?", (query, item_id)
+            )
+        return cursor.rowcount > 0
+
+    def delete_item(self, item_id: int) -> None:
+        with self._connect() as connection:
+            connection.execute("DELETE FROM items WHERE id = ?", (item_id,))
 
     def delete_video(self, video_id: str) -> None:
         with self._connect() as connection:

@@ -1,12 +1,14 @@
-"""영상 파일, 장면 이미지, DB를 함께 다뤄 서로 어긋나지 않게 한다."""
+"""영상 파일, 장면과 물건 이미지, DB를 함께 다뤄 서로 어긋나지 않게 한다."""
 
 import re
 import shutil
 import time
+import uuid
 from pathlib import Path
 from typing import BinaryIO
 
 import cv2
+import numpy as np
 
 from app.config import Config
 from app.jobs import JobError, ReportProgress
@@ -94,12 +96,48 @@ class Library:
                 saved.append((scene.time, name))
             return source.duration or 0.0, saved
 
-    def scene_image(self, scene_id: int) -> Path | None:
-        relative = self.db.scene_image_path(scene_id)
-        if relative is None:
-            return None
+    def _existing(self, relative: str) -> Path | None:
         path = self._root / relative
         return path if path.is_file() else None
+
+    def scene_image(self, scene_id: int) -> Path | None:
+        scene = self.db.get_scene(scene_id)
+        return self._existing(scene["image_path"]) if scene else None
+
+    def read_scene_image(self, scene_id: int) -> np.ndarray | None:
+        path = self.scene_image(scene_id)
+        return None if path is None else cv2.imread(str(path), cv2.IMREAD_COLOR)
+
+    def add_item(
+        self, scene_id: int, description: str | None, query: str, crop: Path
+    ) -> int | None:
+        """잘라낸 이미지를 영상 폴더로 옮기고 물건을 저장한다. 장면이 없으면 None."""
+        scene = self.db.get_scene(scene_id)
+        if scene is None:
+            return None
+        folder = self._videos / scene["video_id"] / "items"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"{uuid.uuid4().hex}.jpg"
+        shutil.move(crop, folder / name)
+        try:
+            return self.db.add_item(
+                scene_id, description, query, f"videos/{scene['video_id']}/items/{name}"
+            )
+        except BaseException:
+            (folder / name).unlink(missing_ok=True)
+            raise
+
+    def item_image(self, item_id: int) -> Path | None:
+        item = self.db.get_item(item_id)
+        return self._existing(item["image_path"]) if item else None
+
+    def delete_item(self, item_id: int) -> bool:
+        item = self.db.get_item(item_id)
+        if item is None:
+            return False
+        (self._root / item["image_path"]).unlink(missing_ok=True)
+        self.db.delete_item(item_id)
+        return True
 
     def delete(self, video_id: str) -> bool:
         if not self.db.video_exists(video_id):
