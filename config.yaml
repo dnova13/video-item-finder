@@ -14,3 +14,15 @@ scenes:
 
 models:
   backend: fake       # fake: GPU 없이 동작하는 테스트용 모델 (결과는 실제 물건과 관계없음)
+
+# 사용자가 버튼을 누를 때만 브라우저로 연다. {query} 자리에 검색어가 들어간다.
+shops:
+  - id: naver
+    name: 네이버쇼핑
+    url: https://search.shopping.naver.com/ns/search?query={query}
+  - id: coupang
+    name: 쿠팡
+    url: https://www.coupang.com/np/search?q={query}
+  - id: google
+    name: 구글 쇼핑
+    url: https://www.google.com/search?udm=28&q={query}

@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from app.search.links import Shop, parse_shops
+
 # 외부 접속을 막기 위해 설정으로 바꿀 수 없게 고정한다.
 HOST = "127.0.0.1"
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.yaml"
@@ -48,6 +50,7 @@ class Config:
     port: int = 8000
     scenes: SceneSettings = field(default_factory=SceneSettings)
     models: ModelSettings = field(default_factory=ModelSettings)
+    shops: tuple[Shop, ...] = ()
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
@@ -58,4 +61,5 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
         port=int((raw.get("server") or {}).get("port", 8000)),
         scenes=SceneSettings(**(raw.get("scenes") or {})),
         models=ModelSettings(**(raw.get("models") or {})),
+        shops=parse_shops(raw.get("shops")),
     )
