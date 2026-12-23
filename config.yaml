@@ -11,3 +11,6 @@ scenes:
   max_transition_seconds: 2   # 화면이 계속 움직여도 이 시간이 지나면 새 구간으로 나눈다
   blank_std: 4                # 밝기 편차가 이보다 작은 단색 화면은 저장하지 않는다
   jpeg_quality: 92
+
+models:
+  backend: fake       # fake: GPU 없이 동작하는 테스트용 모델 (결과는 실제 물건과 관계없음)

@@ -33,10 +33,21 @@ class SceneSettings:
 
 
 @dataclass(frozen=True)
+class ModelSettings:
+    # fake: GPU 없이 동작하는 테스트용 모델. 실제 모델은 3단계에서 추가한다.
+    backend: str = "fake"
+
+    def __post_init__(self) -> None:
+        if self.backend not in {"fake"}:
+            raise ValueError(f"models.backend는 fake만 지원합니다: {self.backend}")
+
+
+@dataclass(frozen=True)
 class Config:
     data_dir: Path
     port: int = 8000
     scenes: SceneSettings = field(default_factory=SceneSettings)
+    models: ModelSettings = field(default_factory=ModelSettings)
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
@@ -46,4 +57,5 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
         data_dir=(path.resolve().parent / data_dir).resolve(),
         port=int((raw.get("server") or {}).get("port", 8000)),
         scenes=SceneSettings(**(raw.get("scenes") or {})),
+        models=ModelSettings(**(raw.get("models") or {})),
     )
