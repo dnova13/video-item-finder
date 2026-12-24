@@ -23,6 +23,13 @@ class ModelManager:
 
             segmenter_factory = segmenter_factory or FakeSegmenter
             describer_factory = describer_factory or FakeDescriber
+        elif settings.backend == "claude-cli":
+            from app.models.claude_cli import ClaudeCliDescriber, WindowSegmenter
+
+            segmenter_factory = segmenter_factory or WindowSegmenter
+            describer_factory = describer_factory or (
+                lambda: ClaudeCliDescriber(settings.claude_model, settings.claude_timeout_seconds)
+            )
         if segmenter_factory is None or describer_factory is None:
             raise ValueError(f"지원하지 않는 모델 설정입니다: {settings.backend}")
         self.backend = settings.backend

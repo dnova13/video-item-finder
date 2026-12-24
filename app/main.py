@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.config import HOST, Config, load_config
 from app.jobs import JobRunner
 from app.library import VIDEO_SUFFIXES, Library
-from app.models.describer import MAX_QUERY_LENGTH
+from app.models.describer import MAX_QUERY_LENGTH, ModelError
 from app.models.manager import ModelManager
 from app.models.segmenter import NothingSelected
 from app.picker import Picker
@@ -142,6 +142,8 @@ def create_app(config: Config, models: ModelManager | None = None) -> FastAPI:
             return picker.analyze(scene_id, image, request.x, request.y)
         except NothingSelected as error:
             raise HTTPException(422, "물건을 찾지 못했습니다. 다른 곳을 눌러 주세요.") from error
+        except ModelError as error:
+            raise HTTPException(503, str(error)) from error
 
     @app.get("/api/picks/{pick_id}/image")
     def pick_image(pick_id: str) -> FileResponse:

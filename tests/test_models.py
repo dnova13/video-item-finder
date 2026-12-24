@@ -8,7 +8,7 @@ from app.config import ModelSettings
 from app.models.describer import Describer, PersonSelected, describe, parse_description
 from app.models.fake import FakeDescriber, FakeSegmenter, color_name
 from app.models.manager import ModelManager
-from app.models.segmenter import crop_box
+from app.models.segmenter import crop_segment
 
 VALID = {
     "category": "스탠드 조명",
@@ -27,7 +27,7 @@ class Scripted(Describer):
         self.answers = list(answers)
         self.retries: list[bool] = []
 
-    def generate(self, image, retry):
+    def generate(self, image, point, retry):
         self.retries.append(retry)
         return self.answers.pop(0)
 
@@ -62,18 +62,18 @@ def test_형식이_틀리면_오류(broken):
 
 def test_사람이면_설명하지_않는다():
     with pytest.raises(PersonSelected):
-        describe(Scripted('{"is_person": true}'), IMAGE)
+        describe(Scripted('{"is_person": true}'), IMAGE, (0, 0))
 
 
 def test_형식이_틀리면_한_번만_다시_요청한다():
     model = Scripted("잘못된 답", json.dumps(VALID, ensure_ascii=False))
-    assert describe(model, IMAGE).category == "스탠드 조명"
+    assert describe(model, IMAGE, (0, 0)).category == "스탠드 조명"
     assert model.retries == [False, True]
 
 
 def test_두_번_틀리면_직접_입력으로_넘긴다():
     model = Scripted("잘못된 답", "또 잘못된 답", "쓰이면 안 되는 답")
-    assert describe(model, IMAGE) is None
+    assert describe(model, IMAGE, (0, 0)) is None
     assert len(model.retries) == 2
 
 
@@ -83,8 +83,9 @@ def test_가짜_모델은_클릭한_사각형을_잘라낸다():
     segment = FakeSegmenter().segment(image, 150, 120)
     x0, y0, x1, y1 = segment.box
     assert abs(x0 - 100) <= 2 and abs(y0 - 80) <= 2 and abs(x1 - 300) <= 2 and abs(y1 - 180) <= 2
-    crop = crop_box(image, segment.box)
-    description = parse_description(FakeDescriber().generate(crop, retry=False))
+    crop, (left, top) = crop_segment(image, segment)
+    assert left < 100 and top < 80
+    description = parse_description(FakeDescriber().generate(crop, (0, 0), retry=False))
     assert description.query == "빨간색 물건"
 
 

@@ -16,6 +16,10 @@ PERSON_KEY = "is_person"
 MAX_QUERY_LENGTH = 200
 
 
+class ModelError(Exception):
+    """모델을 실행하지 못했을 때 발생한다. 메시지는 사용자에게 그대로 보여준다."""
+
+
 class PersonSelected(Exception):
     """사람을 선택했을 때 발생한다. 사람에 대한 설명은 만들지 않는다."""
 
@@ -35,8 +39,8 @@ class ItemDescription:
 
 class Describer(ABC):
     @abstractmethod
-    def generate(self, image: np.ndarray, retry: bool) -> str:
-        """잘라낸 물건 이미지(BGR)를 보고 설명 JSON 문자열을 만든다.
+    def generate(self, image: np.ndarray, point: tuple[int, int], retry: bool) -> str:
+        """잘라낸 이미지(BGR)에서 point(x, y)에 있는 물건의 설명 JSON 문자열을 만든다.
 
         retry가 True면 앞선 응답의 형식이 틀렸다는 뜻이다. 형식을 더 엄격히 요구할 수 있다.
         """
@@ -85,10 +89,12 @@ def parse_description(text: str) -> ItemDescription:
     )
 
 
-def describe(describer: Describer, image: np.ndarray) -> ItemDescription | None:
+def describe(
+    describer: Describer, image: np.ndarray, point: tuple[int, int]
+) -> ItemDescription | None:
     """형식이 틀리면 한 번 다시 요청한다. 또 틀리면 None을 돌려 사용자가 직접 입력하게 한다."""
     for attempt in range(2):
-        text = describer.generate(image, retry=attempt > 0)
+        text = describer.generate(image, point, retry=attempt > 0)
         try:
             return parse_description(text)
         except ValueError as error:

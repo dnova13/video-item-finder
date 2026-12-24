@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 # 사용자의 영상과 이미지
 data/
+# 내 컴퓨터에서만 쓰는 설정
+config.local.yaml

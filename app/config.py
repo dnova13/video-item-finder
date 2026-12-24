@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -36,12 +37,17 @@ class SceneSettings:
 
 @dataclass(frozen=True)
 class ModelSettings:
-    # fake: GPU 없이 동작하는 테스트용 모델. 실제 모델은 3단계에서 추가한다.
+    # fake: GPU 없이 동작하는 테스트용 모델
+    # claude-cli: 클릭한 곳 주변 이미지를 Anthropic으로 보내는 임시 모델
     backend: str = "fake"
+    claude_model: str = "sonnet"
+    claude_timeout_seconds: float = 90
 
     def __post_init__(self) -> None:
-        if self.backend not in {"fake"}:
-            raise ValueError(f"models.backend는 fake만 지원합니다: {self.backend}")
+        if self.backend not in {"fake", "claude-cli"}:
+            raise ValueError(f"models.backend는 fake 또는 claude-cli여야 합니다: {self.backend}")
+        if self.claude_timeout_seconds <= 0:
+            raise ValueError("models.claude_timeout_seconds는 0보다 커야 합니다.")
 
 
 @dataclass(frozen=True)
@@ -53,8 +59,20 @@ class Config:
     shops: tuple[Shop, ...] = ()
 
 
-def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
+def _read(path: Path) -> dict[str, Any]:
+    """설정을 읽고, 같은 폴더의 config.local.yaml이 있으면 그 값을 덮어쓴다."""
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    local = path.with_name(f"{path.stem}.local{path.suffix}")
+    if local.is_file():
+        for section, values in (yaml.safe_load(local.read_text(encoding="utf-8")) or {}).items():
+            base = raw.get(section)
+            both_maps = isinstance(base, dict) and isinstance(values, dict)
+            raw[section] = {**base, **values} if both_maps else values
+    return raw
+
+
+def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
+    raw = _read(path)
     data_dir = Path((raw.get("storage") or {}).get("data_dir", "data"))
     return Config(
         data_dir=(path.resolve().parent / data_dir).resolve(),

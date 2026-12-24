@@ -16,7 +16,7 @@ class Answer(Describer):
     def __init__(self, text: str) -> None:
         self.text = text
 
-    def generate(self, image, retry):
+    def generate(self, image, point, retry):
         return self.text
 
 
@@ -125,5 +125,5 @@ def test_잘못된_요청(config, video):
 def test_가짜_설명은_정해진_형식이다():
     import numpy as np
 
-    data = json.loads(FakeDescriber().generate(np.zeros((8, 8, 3), np.uint8), retry=False))
+    data = json.loads(FakeDescriber().generate(np.zeros((8, 8, 3), np.uint8), (0, 0), retry=False))
     assert set(data) == {"category", "color", "material", "features", "brand_text", "query"}

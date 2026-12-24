@@ -12,7 +12,7 @@ import numpy as np
 
 from app.models.describer import ItemDescription, PersonSelected, describe
 from app.models.manager import ModelManager
-from app.models.segmenter import crop_box
+from app.models.segmenter import crop_segment
 
 # 저장하지 않은 선택 결과를 보관하는 시간
 _KEEP_SECONDS = 60 * 60
@@ -47,7 +47,8 @@ class Picker:
         point = (min(int(x * width), width - 1), min(int(y * height), height - 1))
         with self._models.lock:
             segment = self._models.segmenter().segment(image, *point)
-            crop = crop_box(image, segment.box)
+            crop, (left, top) = crop_segment(image, segment)
+            crop_point = (point[0] - left, point[1] - top)
             x0, y0, x1, y1 = segment.box
             box = {
                 "x": x0 / width,
@@ -56,7 +57,7 @@ class Picker:
                 "height": (y1 - y0) / height,
             }
             try:
-                description = describe(self._models.describer(), crop)
+                description = describe(self._models.describer(), crop, crop_point)
             except PersonSelected:
                 return {"status": "person", "box": box}
 

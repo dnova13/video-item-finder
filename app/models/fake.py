@@ -71,7 +71,7 @@ def color_name(image: np.ndarray) -> str:
 class FakeDescriber(Describer):
     """색만 보고 정해진 형식의 설명을 만든다."""
 
-    def generate(self, image: np.ndarray, retry: bool) -> str:
+    def generate(self, image: np.ndarray, point: tuple[int, int], retry: bool) -> str:
         color = color_name(image)
         return json.dumps(
             {
