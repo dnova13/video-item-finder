@@ -39,7 +39,12 @@ export function renderStrip(video, scenes, items, current, onSelect) {
       return element("li", {}, button);
     }),
   );
-  $("scenes")
-    .querySelector("[aria-current]")
-    ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // scrollIntoView는 좁은 화면에서 페이지까지 움직이므로 필름만 옮긴다.
+  const film = $("scenes");
+  const active = film.querySelector("[aria-current]");
+  if (active) {
+    const [outer, inner] = [film.getBoundingClientRect(), active.getBoundingClientRect()];
+    if (inner.left < outer.left) film.scrollLeft += inner.left - outer.left - 8;
+    else if (inner.right > outer.right) film.scrollLeft += inner.right - outer.right + 8;
+  }
 }
