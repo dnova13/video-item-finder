@@ -9,6 +9,11 @@ import { $, element, formatTime } from "./util.js";
 
 const JOB_KEY = "runningJob";
 const POLL_MS = 1000;
+const MODEL_NOTICES = {
+  fake: "가짜 모델로 실행 중입니다. 잘라낸 영역과 검색어는 실제 물건과 관계없습니다.",
+  "claude-cli":
+    "Claude로 실행 중입니다. 물건을 클릭하면 주변 이미지가 Anthropic으로 전송되고 Claude 사용량이 차감됩니다.",
+};
 
 let videos = [];
 let selectedId = null;
@@ -192,7 +197,9 @@ $("delete").addEventListener("click", () => {
 await run(async () => {
   const info = await getInfo();
   setShops(info.shops);
-  $("fake-notice").hidden = info.model_backend !== "fake";
+  const notice = MODEL_NOTICES[info.model_backend];
+  $("model-notice").textContent = notice ?? "";
+  $("model-notice").hidden = !notice;
   await refresh();
 });
 const runningJob = sessionStorage.getItem(JOB_KEY);

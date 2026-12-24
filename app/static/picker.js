@@ -74,7 +74,7 @@ image.addEventListener("click", async (event) => {
   resetResult();
   place($("picker-dot"), x, y);
   busy = true;
-  setStatus("물건을 찾는 중입니다…");
+  setStatus("물건을 알아보는 중입니다. 20초 정도 걸릴 수 있습니다…");
   try {
     showResult(await pickItem(scene.id, x, y));
   } catch (error) {
