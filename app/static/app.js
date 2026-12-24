@@ -4,6 +4,7 @@ import {
 } from "./api.js";
 import { setupFinder, showScene } from "./finder.js";
 import { renderItems } from "./items.js";
+import { setupSettings } from "./settings.js";
 import { setShops } from "./shops.js";
 import { renderStrip } from "./strip.js";
 import { $, confirmDelete, element, formatTime, run, toast } from "./util.js";
@@ -12,9 +13,11 @@ import { closeWebcam, freezeWebcam, isWebcamOpen, openWebcam } from "./webcam.js
 const JOB_KEY = "runningJob";
 const POLL_MS = 700;
 const MODEL_NOTICES = {
-  fake: "가짜 모델로 실행 중입니다. 선택 영역과 검색어는 실제 물건과 관계없습니다.",
+  fake: "가짜 모델로 실행 중입니다. 선택 영역과 검색어는 실제 물건과 관계없으니 AI를 설정해 주세요.",
   "claude-cli":
     "물건을 클릭하면 주변 이미지가 Anthropic으로 전송되고 Claude 사용량이 차감됩니다.",
+  "cloud-api":
+    "물건을 클릭하면 주변 이미지가 클라우드 API(HOST)로 전송되고 요금이 나올 수 있습니다.",
   ollama: "물건을 클릭하면 주변 이미지가 Ollama 서버(HOST)로 전송됩니다.",
 };
 
@@ -220,13 +223,17 @@ $("webcam-freeze").addEventListener("click", () =>
   }),
 );
 
+function showModel(info) {
+  $("model-notice").textContent = MODEL_NOTICES[info.model_backend].replace("HOST", info.model_host);
+}
+
+setupSettings(async () => showModel(await getInfo()));
+
 await run(async () => {
   const info = await getInfo();
+  showModel(info);
   setShops(info.shops);
   setupFinder(() => run(refreshItems));
-  const notice = MODEL_NOTICES[info.model_backend]?.replace("HOST", info.model_host);
-  $("model-notice").textContent = notice ?? "";
-  $("model-notice").hidden = !notice;
   await openVideo();
 });
 

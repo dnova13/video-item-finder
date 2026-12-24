@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
@@ -14,7 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.config import HOST, Config, load_config
+from app import settings as model_settings
+from app.config import HOST, Config, ModelSettings, load_config
 from app.jobs import JobRunner
 from app.library import VIDEO_SUFFIXES, Library
 from app.models.describer import MAX_QUERY_LENGTH, ModelError
@@ -48,6 +49,23 @@ class CaptureRequest(BaseModel):
 
 class ItemUpdate(BaseModel):
     query: Query
+
+
+# 키는 요청 머리글과 .env 한 줄에 들어가므로 공백과 줄바꿈을 받지 않는다.
+OneWord = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=500, pattern=r"^[!-~]*$")
+]
+
+
+class ModelChoice(BaseModel):
+    backend: Literal["claude-cli", "cloud-api", "ollama"]
+    # 명령 옵션으로 읽히지 않도록 -로 시작하는 이름은 받지 않는다.
+    model: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=200, pattern=r"^[A-Za-z0-9~][!-~]*$"),
+    ]
+    base_url: OneWord = ""
+    api_key: OneWord = ""
 
 
 def _image_response(path: Path | None, message: str) -> FileResponse:
@@ -106,10 +124,40 @@ def create_app(
     @app.get("/api/info")
     def info() -> dict:
         return {
-            "model_backend": models.backend,
+            "model_backend": models.settings.backend,
             "model_host": models.host,
             "shops": [{"id": s.id, "name": s.name, "url": s.url} for s in config.shops],
         }
+
+    def chosen(request: ModelChoice) -> ModelSettings:
+        try:
+            return model_settings.choose(
+                models.settings, request.backend, request.model, request.base_url, request.api_key
+            )
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.get("/api/settings")
+    def get_settings() -> dict:
+        return model_settings.to_json(models.settings)
+
+    @app.put("/api/settings")
+    def save_settings(request: ModelChoice) -> dict:
+        settings = chosen(request)
+        if config.path:
+            try:
+                model_settings.save(config.path, settings)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from error
+        models.change(settings)
+        return model_settings.to_json(settings)
+
+    @app.post("/api/settings/check")
+    def check_settings(request: ModelChoice) -> dict:
+        try:
+            return model_settings.check(chosen(request))
+        except ModelError as error:
+            raise HTTPException(503, str(error)) from error
 
     @app.post("/api/videos", status_code=202)
     def upload_video(file: UploadFile) -> dict:

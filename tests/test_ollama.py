@@ -36,8 +36,9 @@ def server():
             if status == 307:
                 self.send_header("Location", content)
             self.end_headers()
+            message = {"content": content}  # Ollama와 클라우드 API 형식을 함께 담는다
             try:
-                self.wfile.write(json.dumps({"message": {"content": content}}).encode())
+                self.wfile.write(json.dumps({"message": message, "choices": [{"message": message}]}).encode())
             except BrokenPipeError:
                 pass
 
@@ -73,7 +74,7 @@ def test_사람이면_설명하지_않는다(server):
 
 
 @pytest.mark.parametrize(
-    ("status", "message"), [(401, "API 키"), (404, "모델이 없습니다"), (500, "500")]
+    ("status", "message"), [(401, "API 키"), (404, "모델 이름"), (500, "500")]
 )
 def test_서버_오류를_안내한다(server, status, message):
     server.answers.append((status, ""))

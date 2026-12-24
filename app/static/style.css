@@ -80,6 +80,7 @@ progress { width: 100%; height: 6px; accent-color: light-dark(#8ba30c, #d6f23f);
 #videos strong { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 #videos small, #video-info { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .notice { padding: 12px 6px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.notice .button { width: 100%; margin-top: 10px; color: var(--text); font-size: 13px; }
 
 /* 가운데: 장면 */
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -173,7 +174,7 @@ header[hidden] + .viewer.blank { margin-block: 20px; background: none; border: 2
 #description { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; }
 #description dt { color: var(--muted); }
 #result label { margin-top: 4px; font-weight: 600; }
-input:not([type="file"]) { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
+input:not([type="file"], [type="radio"]) { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
 #query { font-size: 16px; }
 .shops { display: flex; flex-wrap: wrap; gap: 6px; }
 .shop { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); }
@@ -198,6 +199,24 @@ dialog { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 1px solid
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 #confirm p { overflow-wrap: anywhere; }
 #confirm div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+#settings { width: min(520px, calc(100vw - 32px)); }
+#settings h2 { margin-bottom: 14px; font-size: 17px; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.choices label { position: relative; padding: 12px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--field); font-weight: 600; text-align: center; cursor: pointer; }
+.choices label:hover { border-color: var(--muted); }
+.choices label:has(:checked) { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.choices label:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+.choices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+#ai-fields { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+#ai-fields label { display: block; margin: 14px 0 4px; font-weight: 600; }
+#ai-hint, .help, #settings-status { color: var(--muted); }
+.help { margin-top: 6px; font-size: 12px; }
+#settings-status { min-height: 1.5em; margin-top: 14px; overflow-wrap: anywhere; }
+#settings-status.ok { color: var(--text); font-weight: 600; }
+#settings-status.error { color: var(--danger); }
+.actions { display: flex; gap: 8px; margin-top: 14px; }
+.actions :first-child { margin-right: auto; }
 
 @media (max-width: 1200px) {
   body { grid-template-columns: 216px minmax(0, 1fr) 296px; }

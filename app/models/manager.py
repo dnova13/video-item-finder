@@ -1,7 +1,4 @@
-"""모델을 처음 필요할 때 불러오고, 한 번에 한 요청만 모델을 쓰게 한다.
-
-메모리가 부족할 때 두 모델을 번갈아 올리는 기능은 3단계에서 실제 모델과 함께 추가한다.
-"""
+"""모델을 처음 필요할 때 불러오고, 한 번에 한 요청만 모델을 쓰게 한다."""
 
 import threading
 from collections.abc import Callable
@@ -12,6 +9,44 @@ from app.models.describer import Describer
 from app.models.segmenter import Segmenter
 
 
+def create_segmenter(settings: ModelSettings) -> Segmenter:
+    if settings.backend == "fake":
+        from app.models.fake import FakeSegmenter
+
+        return FakeSegmenter()
+    from app.models.pointing import WindowSegmenter
+
+    return WindowSegmenter()
+
+
+def create_describer(settings: ModelSettings) -> Describer:
+    if settings.backend == "claude-cli":
+        from app.models.claude_cli import ClaudeCliDescriber
+
+        return ClaudeCliDescriber(settings.claude_model, settings.claude_timeout_seconds)
+    if settings.backend == "cloud-api":
+        from app.models.cloud_api import CloudApiDescriber
+
+        return CloudApiDescriber(
+            settings.cloud_base_url,
+            settings.cloud_api_key,
+            settings.cloud_model,
+            settings.cloud_timeout_seconds,
+        )
+    if settings.backend == "ollama":
+        from app.models.ollama import OllamaDescriber
+
+        return OllamaDescriber(
+            settings.ollama_base_url,
+            settings.ollama_api_key,
+            settings.ollama_model,
+            settings.ollama_timeout_seconds,
+        )
+    from app.models.fake import FakeDescriber
+
+    return FakeDescriber()
+
+
 class ModelManager:
     def __init__(
         self,
@@ -19,45 +54,30 @@ class ModelManager:
         segmenter_factory: Callable[[], Segmenter] | None = None,
         describer_factory: Callable[[], Describer] | None = None,
     ) -> None:
-        if settings.backend == "fake":
-            from app.models.fake import FakeDescriber, FakeSegmenter
-
-            segmenter_factory = segmenter_factory or FakeSegmenter
-            describer_factory = describer_factory or FakeDescriber
-        elif settings.backend == "claude-cli":
-            from app.models.claude_cli import ClaudeCliDescriber
-            from app.models.pointing import WindowSegmenter
-
-            segmenter_factory = segmenter_factory or WindowSegmenter
-            describer_factory = describer_factory or (
-                lambda: ClaudeCliDescriber(settings.claude_model, settings.claude_timeout_seconds)
-            )
-        elif settings.backend == "ollama":
-            from app.models.ollama import OllamaDescriber
-            from app.models.pointing import WindowSegmenter
-
-            segmenter_factory = segmenter_factory or WindowSegmenter
-            describer_factory = describer_factory or (
-                lambda: OllamaDescriber(
-                    settings.ollama_base_url,
-                    settings.ollama_api_key,
-                    settings.ollama_model,
-                    settings.ollama_timeout_seconds,
-                )
-            )
-        if segmenter_factory is None or describer_factory is None:
-            raise ValueError(f"지원하지 않는 모델 설정입니다: {settings.backend}")
-        self.backend = settings.backend
-        # 이미지를 받는 서버. 화면에서 사용자에게 알린다.
-        self.host = (
-            urlsplit(settings.ollama_base_url).hostname if settings.backend == "ollama" else None
-        )
-        self._segmenter_factory = segmenter_factory
-        self._describer_factory = describer_factory
+        self.settings = settings
+        self._segmenter_factory = segmenter_factory or (lambda: create_segmenter(settings))
+        self._describer_factory = describer_factory or (lambda: create_describer(settings))
         self._segmenter: Segmenter | None = None
         self._describer: Describer | None = None
         # 모델은 메모리를 많이 써서 동시에 여러 요청을 처리하지 않는다.
         self.lock = threading.Lock()
+
+    @property
+    def host(self) -> str | None:
+        """이미지를 받는 서버. 화면에서 사용자에게 알린다."""
+        url = {
+            "ollama": self.settings.ollama_base_url,
+            "cloud-api": self.settings.cloud_base_url,
+        }.get(self.settings.backend)
+        return urlsplit(url).hostname if url else None
+
+    def change(self, settings: ModelSettings) -> None:
+        """다음 요청부터 새 설정을 쓴다. 진행 중인 요청이 있으면 끝날 때까지 기다린다."""
+        with self.lock:
+            self.settings = settings
+            self._segmenter_factory = lambda: create_segmenter(settings)
+            self._describer_factory = lambda: create_describer(settings)
+            self._segmenter = self._describer = None
 
     def segmenter(self) -> Segmenter:
         if self._segmenter is None:

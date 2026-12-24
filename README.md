@@ -9,7 +9,7 @@
 | 서버 | Python 3.11 이상, FastAPI |
 | 화면 | HTML, JavaScript |
 | 영상 처리 | OpenCV |
-| 설명 및 검색어 생성 | Ollama (Qwen3.5-9B) 또는 Claude Code CLI |
+| 설명 및 검색어 생성 | Claude Code CLI, 클라우드 API, Ollama 중 선택 |
 | 저장 | SQLite |
 | 테스트 | pytest |
 
@@ -17,7 +17,7 @@
 
 - Python 3.11 이상 (없으면 uv가 자동으로 설치)
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
-- 물건 인식 시: Ollama 서버 또는 로그인된 Claude Code CLI
+- 물건 인식 시: 로그인된 Claude Code CLI, 클라우드 API 키, Ollama 서버 중 하나
 - 웹캠 사용 시: 카메라 및 카메라 접근 권한
 
 애플리케이션 자체에는 GPU가 필요하지 않습니다. Ollama를 같은 컴퓨터에서 실행하는 경우 `qwen3.5:9b` 모델에 약 6.6GB의 저장 공간이 필요합니다.
@@ -46,32 +46,19 @@ macOS에서 웹캠이 열리지 않으면 시스템 설정 > 개인정보 보호
 
 ## 모델 설정
 
-기본값은 동작 확인용 가짜 모델입니다. 실제 물건을 인식하려면 아래 두 가지 중 하나를 설정하고 애플리케이션을 다시 실행합니다.
+기본값은 동작 확인용 가짜 모델입니다. 실제 물건을 인식하려면 화면 왼쪽 아래의 **AI 설정**에서 아래 세 가지 중 하나를 선택합니다. **연결 확인**으로 동작을 확인한 후 저장하면 바로 적용됩니다.
 
-### Ollama
+| 방식 | 준비 사항 | 비용 |
+|---|---|---|
+| Claude CLI | [Claude Code CLI](https://code.claude.com/docs) 설치 및 로그인 | 로그인한 계정의 사용량 차감 |
+| 클라우드 API | [OpenRouter](https://openrouter.ai/) 등의 API 키 | 사용한 만큼 과금 |
+| Ollama 서버 | 이미지를 지원하는 모델 (예: `ollama pull qwen3.5:9b`) | 서버 운영 비용 |
 
-이미지를 지원하는 모델이 필요합니다. 기본 모델은 `qwen3.5:9b`이며, `ollama pull qwen3.5:9b` 명령으로 설치합니다.
+- 클라우드 API는 `chat/completions` 형식을 지원하는 서비스를 사용할 수 있습니다.
+- 다른 컴퓨터의 서버는 `https` 주소만 사용할 수 있습니다.
+- 선택한 위치 주변의 이미지가 선택한 서비스로 전송되며, 물건 주변의 사람이 포함될 수 있습니다.
 
-1. `.env.example`을 `.env`로 복사하고 서버 주소를 입력합니다. API 키는 서버에서 요구하는 경우에만 입력합니다.
-2. 프로젝트 폴더에 `config.local.yaml` 파일을 작성합니다.
-
-```yaml
-models:
-  backend: ollama
-```
-
-선택한 위치 주변의 이미지가 입력한 Ollama 서버로 전송됩니다. 다른 컴퓨터의 서버는 `https` 주소만 사용할 수 있습니다.
-
-### Claude Code CLI
-
-[Claude Code CLI](https://code.claude.com/docs)를 설치하고 로그인한 후, 프로젝트 폴더에 `config.local.yaml` 파일을 작성합니다.
-
-```yaml
-models:
-  backend: claude-cli
-```
-
-이 설정에서는 선택한 위치 주변의 이미지가 Anthropic으로 전송되며, 로그인한 계정의 사용량이 차감됩니다. 전송되는 이미지에는 물건 주변의 사람이 포함될 수 있습니다. Claude 이용에는 Anthropic의 약관이 적용됩니다.
+설정은 프로젝트 폴더의 `config.local.yaml`과 `.env`에 저장됩니다. API 키는 `.env`에만 저장되며, 두 파일은 Git에 포함되지 않습니다. 파일을 직접 작성하는 경우 `.env.example`을 참고합니다.
 
 ## 테스트
 

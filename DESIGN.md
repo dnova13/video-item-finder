@@ -53,9 +53,12 @@ video-item-finder/
     models/segmenter.py   잘라내기 인터페이스 (SAM 3는 3단계)
     models/describer.py   설명 인터페이스와 응답 검사 (Qwen3.5-9B는 3단계)
     models/fake.py        테스트용 가짜 모델
+    settings.py           설정 화면에서 고른 AI 확인과 저장
+    models/cloud_api.py   클라우드 API 모델 (chat/completions 형식)
+    models/http.py        AI 서버 요청과 오류 안내
     models/ollama.py      Ollama 서버의 이미지 모델 (Qwen3.5-9B)
     models/claude_cli.py  Claude CLI를 쓰는 모델
-    models/pointing.py    두 모델이 함께 쓰는 자르기, 점 표시, 요청 문구
+    models/pointing.py    세 방식이 함께 쓰는 자르기, 점 표시, 요청 문구
     search/links.py       쇼핑몰 검색 링크
     storage/db.py         SQLite
     static/               웹 화면
@@ -128,12 +131,14 @@ video-item-finder/
 - 모델은 처음 필요할 때 불러온다. 메모리가 부족하면 SAM 3와 Qwen을 번갈아 올린다.
 - Qwen의 4비트 실행 여부는 설정으로 고른다.
 
-### Ollama와 Claude CLI
+### Claude CLI, 클라우드 API, Ollama
 
-기본값은 가짜 모델이며 설정에서 켤 때만 동작한다.
+기본값은 가짜 모델이며, 사용자가 설정 화면에서 셋 중 하나를 고른다. 저장하면 다음 요청부터 적용한다.
 
 - 윤곽을 따지 않고 클릭한 곳 주변을 잘라, 클릭 위치에 빨간 점을 찍어 보낸다. 화면에 표시한 영역과 보내는 영역은 같다.
-- Ollama 주소와 키는 `.env`에서 읽는다. 다른 컴퓨터의 서버는 https만 허용하고, 다른 주소로 넘기는 응답은 따라가지 않는다.
+- 방식과 모델 이름은 `config.local.yaml`에, 주소와 키는 `.env`에 저장한다. 키는 화면으로 돌려보내지 않는다.
+- 서버 주소가 바뀌면 저장된 키를 이어 쓰지 않는다. 다른 컴퓨터의 서버는 https만 허용하고, 다른 주소로 넘기는 응답은 따라가지 않는다.
+- 연결 확인은 빨간 공 그림을 실제로 보내 키, 모델 이름, 이미지 지원 여부를 한 번에 확인한다.
 - Claude CLI는 도구, 개인 설정, 대화 저장을 끄고 실행한다. 사진 속 글자가 다른 동작을 일으키지 못하게 하기 위해서다.
 - 실행하지 못하면 원인을 안내하고 저장하지 않는다.
 
@@ -160,6 +165,9 @@ video-item-finder/
 | `GET /api/scenes/{id}/image` | 장면 이미지 | 1 |
 | `DELETE /api/videos/{id}` | 영상과 연결된 데이터 삭제 | 1 |
 | `GET /api/info` | 모델 종류, 쇼핑몰 목록 | 2 |
+| `GET /api/settings` | AI 설정 (키는 저장 여부만) | 3 |
+| `PUT /api/settings` | AI 설정 저장과 적용 | 3 |
+| `POST /api/settings/check` | 저장하지 않고 연결 확인 | 3 |
 | `POST /api/scenes/{id}/pick` | 클릭한 물건을 잘라내고 설명 생성 | 2 |
 | `GET /api/picks/{id}/image` | 저장 전 잘라낸 이미지 | 2 |
 | `POST /api/items` | 물건 저장 | 2 |
@@ -179,7 +187,7 @@ video-item-finder/
 - 서버 포트, 데이터 폴더
 - 카메라 번호, 미리보기 속도
 - 장면 변화 기준값
-- 모델 종류(`fake`, `ollama`, `claude-cli`), 모델 이름과 제한 시간, 이후 로컬 모델 이름과 4비트 실행 여부
+- 모델 종류(`fake`, `claude-cli`, `cloud-api`, `ollama`), 모델 이름과 제한 시간, 이후 로컬 모델 이름과 4비트 실행 여부
 - 네이버쇼핑, 쿠팡, 구글 쇼핑의 검색 주소
 
 같은 폴더의 `config.local.yaml`에 적은 값이 우선한다. 이 파일은 Git에 올리지 않는다.
@@ -187,7 +195,7 @@ video-item-finder/
 ## 10. 보안과 개인정보
 
 - 서버는 127.0.0.1에서만 접속을 받는다. 주소는 코드에 고정하며, 다른 호스트 이름이나 다른 사이트에서 온 요청은 거절한다.
-- 영상과 이미지는 `data/`에만 저장하고 외부로 보내지 않는다. 단, `ollama`는 설정한 서버로, `claude-cli`는 Anthropic으로 클릭한 곳 주변 이미지를 전송하며, 화면에 이를 표시한다.
+- 영상과 이미지는 `data/`에만 저장하고 외부로 보내지 않는다. 단, `cloud-api`와 `ollama`는 설정한 서버로, `claude-cli`는 Anthropic으로 클릭한 곳 주변 이미지를 전송하며, 화면에 이를 표시한다.
 - 쇼핑몰에는 사용자가 버튼을 눌렀을 때 검색어만 전달된다.
 
 ## 11. 단계와 완료 조건

@@ -34,6 +34,9 @@ export function uploadVideo(file) {
 }
 
 export const getInfo = () => request("/api/info");
+export const getSettings = () => request("/api/settings");
+export const saveSettings = (values) => sendJson("/api/settings", "PUT", values);
+export const checkSettings = (values) => sendJson("/api/settings/check", "POST", values);
 export const getJob = (id) => request(`/api/jobs/${id}`);
 export const listVideos = () => request("/api/videos");
 export const listScenes = (videoId) => request(`/api/videos/${videoId}/scenes`);
