@@ -15,3 +15,32 @@ export function element(tag, props = {}, ...children) {
   node.append(...children);
   return node;
 }
+
+let toastTimer;
+export function toast(message, tone = "") {
+  $("toast").textContent = message;
+  $("toast").className = `toast ${tone}`;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), tone === "error" ? 8000 : 3000);
+}
+
+/** 오류가 나면 화면 아래에 알린다. */
+export async function run(action) {
+  try {
+    return await action();
+  } catch (error) {
+    toast(error.message, "error");
+    return undefined;
+  }
+}
+
+export function confirmDelete(message) {
+  const dialog = $("confirm");
+  $("confirm-text").textContent = message;
+  dialog.returnValue = "no";
+  dialog.showModal();
+  return new Promise((resolve) =>
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true }),
+  );
+}

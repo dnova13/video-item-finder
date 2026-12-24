@@ -44,3 +44,19 @@ export const createItem = (pickId, query) => sendJson("/api/items", "POST", { pi
 export const listItems = (videoId) => request(`/api/items?video_id=${encodeURIComponent(videoId)}`);
 export const updateItem = (id, query) => sendJson(`/api/items/${id}`, "PATCH", { query });
 export const deleteItem = (id) => request(`/api/items/${id}`, { method: "DELETE" });
+
+export const startWebcam = () => request("/api/webcam/start", { method: "POST" });
+export const stopWebcam = () => request("/api/webcam/stop", { method: "POST" });
+export const captureWebcam = (frameId) =>
+  sendJson("/api/webcam/capture", "POST", { frame_id: frameId });
+
+// 새 화면이 아직 없으면 null을 돌려준다.
+export async function webcamFrame(after) {
+  const response = await fetch(`/api/webcam/frame?after=${after}`);
+  if (response.status === 204) return null;
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.detail ?? "웹캠 화면을 받지 못했습니다.");
+  }
+  return { id: Number(response.headers.get("X-Frame-Id")), blob: await response.blob() };
+}

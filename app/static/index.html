@@ -4,72 +4,101 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>영상 속 물건 찾기</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/scenes.js"></script>
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <aside class="sidebar">
-    <h1>영상 속 물건 찾기</h1>
-    <label class="upload" id="upload">
-      <input type="file" id="file" accept=".mp4,.mov,.m4v,.mkv,.webm,.avi">
-      <span>동영상 추가</span>
-    </label>
+  <aside class="library" aria-label="영상">
+    <h1><img src="/icon.svg" alt="" width="28" height="28">영상 속 물건 찾기</h1>
+    <div class="add">
+      <label class="button primary" id="upload">
+        <input type="file" id="file" accept=".mp4,.mov,.m4v,.mkv,.webm,.avi">
+        영상 추가
+      </label>
+      <button type="button" class="button" id="webcam-open">웹캠</button>
+    </div>
     <div id="job" class="job" role="status" hidden>
       <p id="job-text"></p>
       <progress id="job-progress" max="1"></progress>
     </div>
-    <p id="error" class="error" role="alert" hidden></p>
-    <ul id="videos" aria-label="영상 목록"></ul>
+    <ul id="videos"></ul>
     <p id="model-notice" class="notice" hidden></p>
   </aside>
+
   <main>
     <header id="video-header" hidden>
       <div>
         <h2 id="video-name"></h2>
         <p id="video-info"></p>
       </div>
-      <button type="button" id="delete" class="danger">영상 삭제</button>
+      <button type="button" id="delete" class="button quiet">영상 삭제</button>
     </header>
-    <p id="empty" class="empty"></p>
-    <div class="workspace" id="workspace" hidden>
-      <section aria-labelledby="scenes-title">
-        <h3 id="scenes-title">장면 <small>물건을 찾을 장면을 고르세요</small></h3>
-        <ol id="scenes"></ol>
-      </section>
-      <section class="items" aria-labelledby="items-title">
-        <h3 id="items-title">찾은 물건</h3>
-        <p id="items-empty" class="empty">아직 저장한 물건이 없습니다.</p>
-        <ol id="items"></ol>
-      </section>
+
+    <div class="viewer" id="viewer">
+      <div id="empty" class="empty" hidden>
+        <svg viewBox="0 0 96 64" width="96" height="64" aria-hidden="true">
+          <path d="M2 16V6a4 4 0 0 1 4-4h12M78 2h12a4 4 0 0 1 4 4v10M94 48v10a4 4 0 0 1-4 4H78M18 62H6a4 4 0 0 1-4-4V48"/>
+          <circle cx="58" cy="36" r="7"/>
+        </svg>
+        <h2>영상을 여기에 놓으세요</h2>
+        <p>바뀐 장면만 골라 드립니다. 장면 속 물건을 클릭하면 검색어를 만들어 쇼핑몰에서 찾을 수 있습니다.</p>
+        <p class="formats">MP4, MOV, M4V, MKV, WEBM, AVI</p>
+      </div>
+      <p id="no-scenes" class="empty" hidden>보여줄 장면이 없습니다. 단색 화면만 있는 영상일 수 있습니다.</p>
+      <div class="stage" id="stage" hidden>
+        <img id="scene-image" alt="" draggable="false">
+        <div id="box" class="box" hidden></div>
+        <div id="pin" class="pin" hidden></div>
+      </div>
+      <div class="stage live" id="live" hidden>
+        <img id="live-image" alt="웹캠 화면">
+        <span class="live-mark">실시간</span>
+      </div>
+      <p id="live-wait" class="empty" hidden>카메라를 켜는 중입니다. 권한을 묻는 창이 나오면 허용해 주세요.</p>
     </div>
+
+    <div class="live-controls" id="live-controls" hidden>
+      <button type="button" class="button primary" id="webcam-freeze" disabled>화면 멈추기</button>
+      <button type="button" class="button" id="webcam-close">웹캠 끄기</button>
+    </div>
+
+    <nav class="strip" id="strip" aria-label="장면" hidden>
+      <div class="timeline" id="timeline" aria-hidden="true"></div>
+      <ol id="scenes"></ol>
+    </nav>
   </main>
 
-  <dialog id="picker" aria-labelledby="picker-title">
-    <div class="picker-head">
-      <h2 id="picker-title"></h2>
-      <button type="button" id="picker-close" class="plain">닫기</button>
-    </div>
-    <div class="picker-body">
-      <div class="stage-wrap">
-        <div class="stage" id="stage">
-          <img id="picker-image" alt="">
-          <div id="picker-box" class="box" hidden></div>
-          <div id="picker-dot" class="dot" hidden></div>
-        </div>
+  <aside class="inspector" aria-label="물건">
+    <section class="find" aria-labelledby="find-title">
+      <h2 id="find-title">물건 찾기</h2>
+      <p id="status" role="status"></p>
+      <form id="result" hidden>
+        <img id="crop" alt="선택한 영역">
+        <dl id="description"></dl>
+        <label for="query">검색어</label>
+        <input id="query" maxlength="200" autocomplete="off" required>
+        <div class="shops" id="shops"></div>
+        <button type="submit" class="button primary">목록에 저장</button>
+      </form>
+    </section>
+    <section class="found" aria-labelledby="found-title">
+      <h2 id="found-title">찾은 물건 <span id="found-count"></span></h2>
+      <p id="found-empty">저장한 물건이 영상 시간 순서로 모입니다.</p>
+      <ol id="items"></ol>
+    </section>
+  </aside>
+
+  <div class="drop" id="drop" hidden><p>놓으면 영상을 추가합니다</p></div>
+  <div class="toast" id="toast" role="alert" hidden></div>
+  <dialog id="confirm">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div>
+        <button value="no" class="button">취소</button>
+        <button value="yes" class="button danger">삭제</button>
       </div>
-      <div class="result">
-        <p id="picker-status" role="status"></p>
-        <form id="picker-form" hidden>
-          <img id="picker-crop" class="crop" alt="잘라낸 물건">
-          <dl id="picker-desc"></dl>
-          <label for="picker-query">검색어</label>
-          <input id="picker-query" maxlength="200" autocomplete="off" required>
-          <div class="shops" id="picker-shops"></div>
-          <button type="submit" class="primary">저장</button>
-        </form>
-      </div>
-    </div>
+    </form>
   </dialog>
 </body>
 </html>
