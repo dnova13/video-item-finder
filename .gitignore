@@ -8,3 +8,5 @@ data/
 config.local.yaml
 # API 키
 .env
+# QA용 세션 로그
+qa-log/
