@@ -107,6 +107,7 @@ def create_app(
     def info() -> dict:
         return {
             "model_backend": models.backend,
+            "model_host": models.host,
             "shops": [{"id": s.id, "name": s.name, "url": s.url} for s in config.shops],
         }
 

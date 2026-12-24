@@ -5,6 +5,7 @@
 
 import threading
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 from app.config import ModelSettings
 from app.models.describer import Describer
@@ -24,15 +25,33 @@ class ModelManager:
             segmenter_factory = segmenter_factory or FakeSegmenter
             describer_factory = describer_factory or FakeDescriber
         elif settings.backend == "claude-cli":
-            from app.models.claude_cli import ClaudeCliDescriber, WindowSegmenter
+            from app.models.claude_cli import ClaudeCliDescriber
+            from app.models.pointing import WindowSegmenter
 
             segmenter_factory = segmenter_factory or WindowSegmenter
             describer_factory = describer_factory or (
                 lambda: ClaudeCliDescriber(settings.claude_model, settings.claude_timeout_seconds)
             )
+        elif settings.backend == "ollama":
+            from app.models.ollama import OllamaDescriber
+            from app.models.pointing import WindowSegmenter
+
+            segmenter_factory = segmenter_factory or WindowSegmenter
+            describer_factory = describer_factory or (
+                lambda: OllamaDescriber(
+                    settings.ollama_base_url,
+                    settings.ollama_api_key,
+                    settings.ollama_model,
+                    settings.ollama_timeout_seconds,
+                )
+            )
         if segmenter_factory is None or describer_factory is None:
             raise ValueError(f"지원하지 않는 모델 설정입니다: {settings.backend}")
         self.backend = settings.backend
+        # 이미지를 받는 서버. 화면에서 사용자에게 알린다.
+        self.host = (
+            urlsplit(settings.ollama_base_url).hostname if settings.backend == "ollama" else None
+        )
         self._segmenter_factory = segmenter_factory
         self._describer_factory = describer_factory
         self._segmenter: Segmenter | None = None

@@ -55,6 +55,11 @@ def _optional_text(data: dict, key: str) -> str | None:
     return value.strip() or None
 
 
+def _clean_query(query: str) -> str:
+    """작은 모델이 검색어 끝에 붙이는 "쇼핑 검색" 같은 말을 뗀다."""
+    return re.sub(r"(?:\s+(?:쇼핑|검색))+$", "", query.strip())[:MAX_QUERY_LENGTH]
+
+
 def parse_description(text: str) -> ItemDescription:
     """모델 응답을 검사한다. 형식이 틀리면 ValueError, 사람이면 PersonSelected."""
     # 모델이 ```json 코드 블록으로 감싸 답하는 경우가 많아 그 표시만 벗긴다.
@@ -85,7 +90,7 @@ def parse_description(text: str) -> ItemDescription:
         material=_optional_text(data, "material"),
         features=[item.strip() for item in features if item.strip()],
         brand_text=_optional_text(data, "brand_text"),
-        query=query.strip()[:MAX_QUERY_LENGTH],
+        query=_clean_query(query),
     )
 
 

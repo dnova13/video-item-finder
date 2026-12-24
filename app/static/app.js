@@ -15,6 +15,7 @@ const MODEL_NOTICES = {
   fake: "가짜 모델로 실행 중입니다. 선택 영역과 검색어는 실제 물건과 관계없습니다.",
   "claude-cli":
     "물건을 클릭하면 주변 이미지가 Anthropic으로 전송되고 Claude 사용량이 차감됩니다.",
+  ollama: "물건을 클릭하면 주변 이미지가 Ollama 서버(HOST)로 전송됩니다.",
 };
 
 const state = { videos: [], video: null, scenes: [], scene: null, items: [] };
@@ -223,7 +224,7 @@ await run(async () => {
   const info = await getInfo();
   setShops(info.shops);
   setupFinder(() => run(refreshItems));
-  const notice = MODEL_NOTICES[info.model_backend];
+  const notice = MODEL_NOTICES[info.model_backend]?.replace("HOST", info.model_host);
   $("model-notice").textContent = notice ?? "";
   $("model-notice").hidden = !notice;
   await openVideo();

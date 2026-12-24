@@ -1,8 +1,10 @@
 """config.yaml을 읽어 검증된 설정으로 바꾼다."""
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -39,15 +41,26 @@ class SceneSettings:
 class ModelSettings:
     # fake: GPU 없이 동작하는 테스트용 모델
     # claude-cli: 클릭한 곳 주변 이미지를 Anthropic으로 보내는 임시 모델
+    # ollama: 클릭한 곳 주변 이미지를 Ollama 서버로 보내는 모델
     backend: str = "fake"
     claude_model: str = "sonnet"
     claude_timeout_seconds: float = 90
+    ollama_model: str = "qwen3.5:9b"
+    ollama_timeout_seconds: float = 120
+    # 아래 두 값은 .env 또는 환경 변수에서 읽는다. 키가 로그에 찍히지 않게 repr에서 뺀다.
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_api_key: str = field(default="", repr=False)
 
     def __post_init__(self) -> None:
-        if self.backend not in {"fake", "claude-cli"}:
-            raise ValueError(f"models.backend는 fake 또는 claude-cli여야 합니다: {self.backend}")
-        if self.claude_timeout_seconds <= 0:
-            raise ValueError("models.claude_timeout_seconds는 0보다 커야 합니다.")
+        if self.backend not in {"fake", "claude-cli", "ollama"}:
+            raise ValueError(f"models.backend는 fake, claude-cli, ollama 중 하나여야 합니다: {self.backend}")
+        if min(self.claude_timeout_seconds, self.ollama_timeout_seconds) <= 0:
+            raise ValueError("models의 제한 시간은 0보다 커야 합니다.")
+        url = urlsplit(self.ollama_base_url)
+        if url.scheme not in {"http", "https"} or not url.hostname:
+            raise ValueError("OLLAMA_BASE_URL은 http:// 또는 https:// 주소여야 합니다.")
+        if url.scheme == "http" and url.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("다른 컴퓨터의 Ollama는 https 주소만 쓸 수 있습니다.")
 
 
 @dataclass(frozen=True)
@@ -70,6 +83,20 @@ class Config:
     shops: tuple[Shop, ...] = ()
 
 
+def _read_env(folder: Path) -> dict[str, str]:
+    """설정 파일과 같은 폴더의 .env를 읽는다. 환경 변수가 있으면 그 값이 우선한다."""
+    values: dict[str, str] = {}
+    path = folder / ".env"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, separator, value = line.partition("=")
+            if separator and not key.lstrip().startswith("#"):
+                values[key.strip()] = value.strip().strip("\"'")
+    names = {"OLLAMA_BASE_URL": "ollama_base_url", "OLLAMA_API_KEY": "ollama_api_key"}
+    merged = {name: os.environ.get(name) or values.get(name) for name in names}
+    return {names[name]: value for name, value in merged.items() if value}
+
+
 def _read(path: Path) -> dict[str, Any]:
     """설정을 읽고, 같은 폴더의 config.local.yaml이 있으면 그 값을 덮어쓴다."""
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -89,7 +116,7 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
         data_dir=(path.resolve().parent / data_dir).resolve(),
         port=int((raw.get("server") or {}).get("port", 8000)),
         scenes=SceneSettings(**(raw.get("scenes") or {})),
-        models=ModelSettings(**(raw.get("models") or {})),
+        models=ModelSettings(**{**(raw.get("models") or {}), **_read_env(path.resolve().parent)}),
         webcam=WebcamSettings(**(raw.get("webcam") or {})),
         shops=parse_shops(raw.get("shops")),
     )

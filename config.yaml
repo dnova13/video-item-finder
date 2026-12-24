@@ -19,10 +19,13 @@ webcam:
 models:
   # fake: GPU 없이 동작하는 테스트용 모델 (결과는 실제 물건과 관계없음)
   # claude-cli: 클릭한 곳 주변 이미지를 Anthropic으로 전송해 설명을 만드는 임시 모델
+  # ollama: 클릭한 곳 주변 이미지를 Ollama 서버로 보내 설명을 만든다 (서버 주소와 키는 .env)
   # 내 컴퓨터에서만 바꾸려면 config.local.yaml에 적는다 (Git에 올라가지 않음)
   backend: fake
   claude_model: sonnet
   claude_timeout_seconds: 90
+  ollama_model: qwen3.5:9b
+  ollama_timeout_seconds: 120
 
 # 사용자가 버튼을 누를 때만 브라우저로 연다. {query} 자리에 검색어가 들어간다.
 shops:

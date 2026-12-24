@@ -39,6 +39,14 @@ def test_올바른_설명을_읽는다():
     assert parse_description(json.dumps(VALID, ensure_ascii=False)).to_dict() == VALID
 
 
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [("초록색 공 쇼핑 검색", "초록색 공"), ("쇼핑 카트", "쇼핑 카트"), ("쇼핑", "쇼핑")],
+)
+def test_검색어_끝의_군말을_뗀다(query, expected):
+    assert parse_description(json.dumps({**VALID, "query": query})).query == expected
+
+
 def test_코드_블록으로_감싼_응답도_읽는다():
     text = "```json\n" + json.dumps(VALID, ensure_ascii=False) + "\n```"
     assert parse_description(text).query == VALID["query"]

@@ -9,9 +9,10 @@ import numpy as np
 import pytest
 
 from app.config import Config, ModelSettings, load_config
-from app.models.claude_cli import ClaudeCliDescriber, WindowSegmenter
+from app.models.claude_cli import ClaudeCliDescriber
 from app.models.describer import ModelError, PersonSelected, describe
 from app.models.manager import ModelManager
+from app.models.pointing import WindowSegmenter
 from app.models.segmenter import crop_segment
 from tests.test_api import open_client, upload
 from tests.test_models import VALID
@@ -52,7 +53,7 @@ def test_점을_찍은_이미지를_도구_없이_보낸다(stub, tmp_path):
     assert "--safe-mode" in args and "--no-session-persistence" in args
     [picture, _] = json.loads(sent)["message"]["content"]
     data = np.frombuffer(base64.b64decode(picture["source"]["data"]), np.uint8)
-    blue, green, red = cv2.imdecode(data, cv2.IMREAD_COLOR)[150, 50]
+    blue, green, red = cv2.imdecode(data, cv2.IMREAD_COLOR)[480, 160]  # 200px를 640px로 키운다
     assert red > 200 and green < 80 and blue < 80
 
 

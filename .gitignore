@@ -6,3 +6,5 @@ __pycache__/
 data/
 # 내 컴퓨터에서만 쓰는 설정
 config.local.yaml
+# API 키
+.env
