@@ -4,8 +4,9 @@ import re
 import shutil
 import time
 import uuid
+from datetime import datetime
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 import cv2
 import numpy as np
@@ -95,6 +96,26 @@ class Library:
                 (output / name).write_bytes(encoded.tobytes())
                 saved.append((scene.time, name))
             return source.duration or 0.0, saved
+
+    def add_webcam_scene(
+        self, video_id: str | None, time_seconds: float, jpeg: bytes
+    ) -> dict[str, Any]:
+        """멈춘 웹캠 화면을 장면으로 저장한다. 모아 둘 영상이 없으면 새로 만든다."""
+        if video_id is None or not self.db.video_exists(video_id):
+            video_id = uuid.uuid4().hex
+            self.db.add_video(video_id, f"웹캠 {datetime.now():%Y-%m-%d %H:%M}", 0.0, [])
+        folder = self._videos / video_id / "scenes"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{uuid.uuid4().hex}.jpg"
+        path.write_bytes(jpeg)
+        try:
+            scene_id = self.db.add_scene(
+                video_id, time_seconds, path.relative_to(self._root).as_posix()
+            )
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return {"id": scene_id, "video_id": video_id, "time": time_seconds}
 
     def _existing(self, relative: str) -> Path | None:
         path = self._root / relative

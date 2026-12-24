@@ -51,11 +51,22 @@ class ModelSettings:
 
 
 @dataclass(frozen=True)
+class WebcamSettings:
+    device: int = 0
+    preview_fps: float = 15
+
+    def __post_init__(self) -> None:
+        if self.preview_fps <= 0:
+            raise ValueError("webcam.preview_fps는 0보다 커야 합니다.")
+
+
+@dataclass(frozen=True)
 class Config:
     data_dir: Path
     port: int = 8000
     scenes: SceneSettings = field(default_factory=SceneSettings)
     models: ModelSettings = field(default_factory=ModelSettings)
+    webcam: WebcamSettings = field(default_factory=WebcamSettings)
     shops: tuple[Shop, ...] = ()
 
 
@@ -79,5 +90,6 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> Config:
         port=int((raw.get("server") or {}).get("port", 8000)),
         scenes=SceneSettings(**(raw.get("scenes") or {})),
         models=ModelSettings(**(raw.get("models") or {})),
+        webcam=WebcamSettings(**(raw.get("webcam") or {})),
         shops=parse_shops(raw.get("shops")),
     )

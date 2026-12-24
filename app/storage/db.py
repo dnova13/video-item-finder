@@ -68,11 +68,23 @@ class Database:
                 [(video_id, time, path) for time, path in scenes],
             )
 
+    def add_scene(self, video_id: str, time: float, image_path: str) -> int:
+        """이미 있는 영상에 장면을 더한다. 웹캠처럼 길이가 늘어나는 영상에 쓴다."""
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "INSERT INTO scenes (video_id, time, image_path) VALUES (?, ?, ?)",
+                (video_id, time, image_path),
+            )
+            connection.execute(
+                "UPDATE videos SET duration = MAX(duration, ?) WHERE id = ?", (time, video_id)
+            )
+        return int(cursor.lastrowid)
+
     def list_videos(self) -> list[dict[str, Any]]:
         with self._connect() as connection:
             rows = connection.execute(
                 """
-                SELECT v.*, COUNT(s.id) AS scene_count,
+                SELECT v.*, COUNT(s.id) AS scene_count, MIN(s.id) AS poster_scene_id,
                     (SELECT COUNT(*) FROM items i JOIN scenes s2 ON s2.id = i.scene_id
                      WHERE s2.video_id = v.id) AS item_count
                 FROM videos v LEFT JOIN scenes s ON s.video_id = v.id

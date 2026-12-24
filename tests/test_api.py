@@ -13,8 +13,8 @@ def config(tmp_path):
     return Config(data_dir=tmp_path / "data")
 
 
-def open_client(config, models=None):
-    return TestClient(create_app(config, models), base_url=f"http://{HOST}")
+def open_client(config, models=None, open_camera=None):
+    return TestClient(create_app(config, models, open_camera), base_url=f"http://{HOST}")
 
 
 def upload(client, path, name):
